@@ -1,65 +1,81 @@
-import Image from "next/image";
+"use client";
+
+import { useState, useCallback, useRef } from "react";
+import { AnimatePresence, motion, useScroll, useTransform } from "framer-motion";
+import Loading from "./components/Loading";
+import Navbar from "./components/Navbar";
+import NavDots from "./components/NavDots";
+import ScrollyCanvas from "./components/ScrollyCanvas";
+import Overlay from "./components/Overlay";
 
 export default function Home() {
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadProgress, setLoadProgress] = useState(0);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const { scrollYProgress } = useScroll({
+    target: containerRef,
+    offset: ["start start", "end end"],
+  });
+
+  const handleProgress = useCallback((progress: number) => {
+    setLoadProgress(progress);
+  }, []);
+
+  const handleLoaded = useCallback(() => {
+    setTimeout(() => setIsLoading(false), 500);
+  }, []);
+
+  // Progress bar width mapped to scroll
+  const progressWidth = useTransform(scrollYProgress, [0, 1], ["0%", "100%"]);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <main className="relative" style={{ background: "#0a0a0f" }}>
+      {/* Loading screen */}
+      <AnimatePresence mode="wait">
+        {isLoading && <Loading progress={loadProgress} />}
+      </AnimatePresence>
+
+      {/* Scroll Progress Bar */}
+      {!isLoading && (
+        <motion.div
+          className="fixed top-0 left-0 h-[2px] z-[60]"
+          style={{
+            width: progressWidth,
+            background: "linear-gradient(90deg, #f4c776, #7eb8f7, #ffb5c8, #f4c776)",
+            backgroundSize: "200% 100%",
+          }}
+          animate={{ backgroundPosition: ["0% 0%", "200% 0%"] }}
+          transition={{ duration: 3, ease: "linear", repeat: Infinity }}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      )}
+
+      {/* Nav Dots */}
+      {!isLoading && <NavDots scrollYProgress={scrollYProgress} />}
+
+      {/* Navbar */}
+      {!isLoading && <Navbar />}
+
+      {/* Single 1500vh scroll container — EVERYTHING lives here */}
+      <div ref={containerRef} className="relative" style={{ height: "1500vh" }}>
+        <motion.div
+          className="relative"
+          style={{ height: "1500vh" }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: isLoading ? 0 : 1 }}
+          transition={{ duration: 1, delay: 0.2 }}
+        >
+          {/* Canvas layer (sticky inside) */}
+          <ScrollyCanvas
+            scrollYProgress={scrollYProgress}
+            onProgress={handleProgress}
+            onLoaded={handleLoaded}
+          />
+
+          {/* All overlay content on top of canvas */}
+          <Overlay scrollYProgress={scrollYProgress} />
+        </motion.div>
+      </div>
+    </main>
   );
 }
